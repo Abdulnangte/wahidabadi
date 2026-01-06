@@ -1,69 +1,229 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <title>Kalkulator Saham</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hitung Trading (Dinamis)</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #0f172a;
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-    }
-    .box {
-      background: #1e293b;
-      padding: 20px;
-      border-radius: 12px;
-      width: 100%;
-      max-width: 360px;
-    }
-    input, button {
-      width: 100%;
-      padding: 10px;
-      margin-top: 8px;
-      border-radius: 8px;
-      border: none;
-    }
-    button {
-      background: #22c55e;
-      color: #000;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .hasil {
-      margin-top: 15px;
-      font-weight: bold;
-    }
+    body { font-family: Arial, sans-serif; padding: 16px; max-width: 680px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 12px; }
+    .muted { color:#666; font-size: 13px; margin-bottom: 10px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    .row { display:flex; gap: 10px; align-items: center; }
+    .row > * { flex: 1; }
+    label { display:block; font-size: 12px; color:#333; margin-bottom: 6px; }
+    input { width: 100%; padding: 10px; font-size: 15px; }
+    button { padding: 12px; font-size: 15px; border-radius: 10px; border: 1px solid #ccc; background: #f7f7f7; }
+    .btnRow { display:flex; gap: 10px; margin-top: 10px; }
+    .btnRow button { flex: 1; }
+    .buyRow { border: 1px dashed #ddd; border-radius: 12px; padding: 10px; margin-top: 10px; }
+    .buyRowHeader { display:flex; justify-content: space-between; align-items:center; margin-bottom: 8px; }
+    .buyRowHeader strong { font-size: 14px; }
+    .removeBtn { padding: 8px 10px; font-size: 13px; }
+    .results .r { display:flex; justify-content: space-between; gap: 10px; margin: 6px 0; }
+    .big { font-size: 18px; font-weight: bold; }
   </style>
 </head>
+
 <body>
+  <h1>📊 Hitung Trading (Dinamis)</h1>
+  <div class="muted">
+    Tambah baris beli sebanyak mungkin → otomatis hitung total modal, avg, TP/CL. (1 lot = 100 lembar)
+  </div>
 
-<div class="box">
-  <h2>Kalkulator Saham</h2>
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Fee Beli (%)</label>
+        <input id="feeBuy" type="number" inputmode="decimal" placeholder="contoh: 0.15" />
+      </div>
+      <div>
+        <label>Fee Jual (%)</label>
+        <input id="feeSell" type="number" inputmode="decimal" placeholder="contoh: 0.25" />
+      </div>
+    </div>
 
-  <input type="number" id="harga" placeholder="Harga beli">
-  <input type="number" id="lot" placeholder="Jumlah lot">
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Target Take Profit (%)</label>
+        <input id="tpPct" type="number" inputmode="decimal" placeholder="contoh: 5" />
+      </div>
+      <div>
+        <label>Cut Loss (%)</label>
+        <input id="clPct" type="number" inputmode="decimal" placeholder="contoh: 3" />
+      </div>
+    </div>
 
-  <button onclick="hitung()">Hitung</button>
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Harga Jual (opsional)</label>
+        <input id="sellPrice" type="number" inputmode="numeric" placeholder="isi kalau mau hitung profit" />
+      </div>
+      <div style="flex:0.9">
+        <label>&nbsp;</label>
+        <button onclick="calc()">Hitung</button>
+      </div>
+    </div>
+  </div>
 
-  <div class="hasil" id="hasil"></div>
-</div>
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>🧾 Transaksi Beli</strong>
+      <button onclick="addBuyRow()">+ Tambah Baris</button>
+    </div>
 
-<script>
-  function hitung() {
-    const harga = document.getElementById("harga").value;
-    const lot = document.getElementById("lot").value;
+    <div id="buyRows"></div>
 
-    const total = harga * lot * 100;
+    <div class="btnRow">
+      <button onclick="addBuyRow()">+ Tambah Baris</button>
+      <button onclick="resetAll()">Reset</button>
+    </div>
+  </div>
 
-    document.getElementById("hasil").innerHTML =
-      "Total beli: Rp " + total.toLocaleString();
-  }
-</script>
+  <div class="card results" id="resultBox" style="display:none;">
+    <strong>📌 Hasil</strong>
+    <div class="r"><div>Total Lembar</div><div id="totalShares">-</div></div>
+    <div class="r"><div>Total Modal (net)</div><div id="totalModal">-</div></div>
+    <div class="r"><div>Average Price (avg)</div><div id="avgPrice" class="big">-</div></div>
+    <div class="r"><div>Harga TP (estimasi)</div><div id="tpPrice">-</div></div>
+    <div class="r"><div>Harga CL (estimasi)</div><div id="clPrice">-</div></div>
 
+    <hr style="border:none;border-top:1px solid #eee;margin:10px 0;" />
+
+    <div class="r"><div>Hasil Jual (net)</div><div id="netSell">-</div></div>
+    <div class="r"><div>Profit / Loss</div><div id="pl" class="big">-</div></div>
+    <div class="r"><div>% Profit</div><div id="plPct">-</div></div>
+  </div>
+
+  <script>
+    const buyRowsEl = document.getElementById("buyRows");
+
+    function rupiah(n) {
+      const rounded = Math.round(n);
+      return "Rp " + rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+
+    function toNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function addBuyRow(price = "", lots = "") {
+      const idx = document.querySelectorAll(".buyRow").length + 1;
+
+      const wrap = document.createElement("div");
+      wrap.className = "buyRow";
+
+      wrap.innerHTML = `
+        <div class="buyRowHeader">
+          <strong>Beli #${idx}</strong>
+          <button class="removeBtn" onclick="removeRow(this)">Hapus</button>
+        </div>
+        <div class="row">
+          <div>
+            <label>Harga Beli (Rp)</label>
+            <input class="buyPrice" type="number" inputmode="numeric" placeholder="contoh: 500" value="${price}">
+          </div>
+          <div>
+            <label>Lot</label>
+            <input class="buyLots" type="number" inputmode="numeric" placeholder="contoh: 10" value="${lots}">
+          </div>
+        </div>
+      `;
+
+      buyRowsEl.appendChild(wrap);
+      renumberRows();
+    }
+
+    function removeRow(btn) {
+      const row = btn.closest(".buyRow");
+      if (row) row.remove();
+      renumberRows();
+    }
+
+    function renumberRows() {
+      const rows = document.querySelectorAll(".buyRow");
+      rows.forEach((r, i) => {
+        const title = r.querySelector(".buyRowHeader strong");
+        if (title) title.textContent = `Beli #${i + 1}`;
+      });
+      if (rows.length === 0) addBuyRow();
+    }
+
+    function resetAll() {
+      document.getElementById("feeBuy").value = "";
+      document.getElementById("feeSell").value = "";
+      document.getElementById("tpPct").value = "";
+      document.getElementById("clPct").value = "";
+      document.getElementById("sellPrice").value = "";
+      buyRowsEl.innerHTML = "";
+      addBuyRow();
+      document.getElementById("resultBox").style.display = "none";
+    }
+
+    function calc() {
+      const feeBuyPct = toNum(document.getElementById("feeBuy").value || 0);
+      const feeSellPct = toNum(document.getElementById("feeSell").value || 0);
+      const tpPct = toNum(document.getElementById("tpPct").value || 0);
+      const clPct = toNum(document.getElementById("clPct").value || 0);
+      const sell = toNum(document.getElementById("sellPrice").value || 0);
+
+      const prices = document.querySelectorAll(".buyPrice");
+      const lotsEls = document.querySelectorAll(".buyLots");
+
+      let totalShares = 0;
+      let grossBuyTotal = 0;
+
+      for (let i = 0; i < prices.length; i++) {
+        const buy = toNum(prices[i].value);
+        const lots = toNum(lotsEls[i].value);
+
+        if (buy <= 0 || lots <= 0) continue;
+
+        const shares = lots * 100;
+        totalShares += shares;
+        grossBuyTotal += buy * shares;
+      }
+
+      if (totalShares === 0) {
+        alert("Isi minimal 1 transaksi beli yang valid ya peng (harga & lot).");
+        return;
+      }
+
+      const feeBuy = grossBuyTotal * (feeBuyPct / 100);
+      const netBuyTotal = grossBuyTotal + feeBuy;
+
+      const avg = netBuyTotal / totalShares;
+
+      const tpPrice = tpPct > 0 ? avg * (1 + tpPct / 100) : 0;
+      const clPrice = clPct > 0 ? avg * (1 - clPct / 100) : 0;
+
+      // Kalau user isi harga jual, hitung P/L
+      let netSell = 0, pl = 0, plPct = 0;
+      if (sell > 0) {
+        const grossSell = sell * totalShares;
+        const feeSell = grossSell * (feeSellPct / 100);
+        netSell = grossSell - feeSell;
+
+        pl = netSell - netBuyTotal;
+        plPct = (pl / netBuyTotal) * 100;
+      }
+
+      document.getElementById("resultBox").style.display = "block";
+      document.getElementById("totalShares").textContent = totalShares.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      document.getElementById("totalModal").textContent = rupiah(netBuyTotal);
+      document.getElementById("avgPrice").textContent = avg.toFixed(2);
+
+      document.getElementById("tpPrice").textContent = tpPrice ? "≈ " + tpPrice.toFixed(2) : "-";
+      document.getElementById("clPrice").textContent = clPrice ? "≈ " + clPrice.toFixed(2) : "-";
+
+      document.getElementById("netSell").textContent = sell > 0 ? rupiah(netSell) : "- (isi harga jual dulu)";
+      document.getElementById("pl").textContent = sell > 0 ? ((pl >= 0 ? "+" : "") + rupiah(pl)) : "-";
+      document.getElementById("plPct").textContent = sell > 0 ? (plPct.toFixed(2) + "%") : "-";
+    }
+
+    // Start: bikin 1 baris default
+    addBuyRow();
+  </script>
 </body>
 </html>
